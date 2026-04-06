@@ -1,3 +1,5 @@
+import { TServer } from "./TServer"
+
 export class AttackManager {
   #hostnameList: string[];
   readonly #ns: NS;
@@ -18,11 +20,19 @@ export class AttackManager {
     return edgeHostnames;
   }
 
-
   public sendCommand(command: string, target: string) {
     this.#ns.clearPort(1);
     this.#ns.writePort(1, JSON.stringify({ command, target, timestamp: new Date() }));
-    this.#ns.tprint(`[${new Date().toLocaleTimeString()}] ${command} ${target}`);
+    //this.#ns.tprint(`[${new Date().toLocaleTimeString()}] ${command} ${target}`);
+  }
+
+  private grantRootAccess(host: string): boolean {
+    const serverNumPortsRequired = this.#ns.getServerNumPortsRequired(host);
+    if(serverNumPortsRequired > 2) return false;
+    this.#ns.ftpcrack(host);
+    this.#ns.brutessh(host);
+    this.#ns.nuke(host);
+    return true;
   }
 
   public commandAttack() {
@@ -34,10 +44,17 @@ export class AttackManager {
       const serverMaxMoney = this.#ns.getServerMaxMoney(host);
       const serverMoneyAvaliable = this.#ns.getServerMoneyAvailable(host);
 
-      if(host === "home") return;
-      if (minHackingLevel > hackingLevel) return;
+      if (host === "home") return;
 
-      if (!this.#ns.hasRootAccess(host)) return;
+      this.#ns.tprint(host);
+      this.#ns.tprint(this.#ns.hasRootAccess(host));
+
+      if (hackingLevel < minHackingLevel) return;
+
+      if (!this.#ns.hasRootAccess(host)) {
+          const accessGranted = this.grantRootAccess(host);
+          if(!accessGranted) return;
+      }
 
       if (serverMinSecurityLevel !== minServerMinSecurityLevel) {
         this.sendCommand("WEAKEN", host);
@@ -57,12 +74,7 @@ export class AttackManager {
 
 export async function main(ns: NS) {
   const attackManager = new AttackManager(ns);
-
-  while(true) {
-    attackManager.commandAttack();
-    ns.tprint(ns.readPort(1));
-    await ns.sleep(1000);
-  }
+  attackManager.commandAttack();
 }
 
 const backup = {
